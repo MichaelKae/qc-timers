@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fb">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+  <title>Замеры КК</title>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Замеры КК</h1>
+      <button id="journal-toggle" type="button" aria-expanded="false">Журнал</button>
+    </header>
+    <p id="offline" role="status">Подготовка к работе без интернета…</p>
+    <div id="work">
+      <section class="setup" aria-label="Настройки замера">
+        <label>Гейт <input id="gate" placeholder="Например, 4" maxlength="40"></label>
+        <label>Слот <input id="slot" type="time"></label>
+        <button id="next" type="button"></button>
+        <label class="mode"><input id="count-only" type="checkbox"> Только количество</label>
+      </section>
+      <div id="tracks"></div>
+    </div>
+    <section id="journal" hidden>
+      <h2>Журнал замеров</h2>
+      <div id="results"></div>
+    </section>
+    <p id="feedback" role="status"></p>
+  </main>
+  <template id="track-template">
+    <section class="track">
+      <header><h2></h2><button class="primary" type="button">+ Засечь</button></header>
+      <div class="rows"></div>
+    </section>
+  </template>
+  <template id="row-template">
+    <article class="row">
+      <div class="identity"><strong></strong><small></small></div>
+      <output></output>
+      <label class="people">Людей <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="—"></label>
+      <button class="finish" type="button"></button>
+      <details>
+        <summary aria-label="Действия с замером">⋯</summary>
+        <div class="actions">
+          <label>Слот замера <input type="time"></label>
+          <button class="undo" type="button"></button>
+        </div>
+      </details>
+    </article>
+  </template>
+</body>
+</html>
