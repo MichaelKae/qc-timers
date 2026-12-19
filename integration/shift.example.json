@@ -1,0 +1,22 @@
+{
+  "eventId": "example-2026-12-19-01",
+  "revision": 1,
+  "title": "Зенит — пример матча",
+  "kind": "football",
+  "timeZone": "Europe/Moscow",
+  "startsAt": "2026-12-19T18:00:00+03:00",
+  "expiresAt": "2026-12-19T21:00:00+03:00",
+  "gates": [
+    { "id": "4", "label": "Гейт 4", "lines": [
+      { "id": "хк", "label": "Холодный", "unit": "people" },
+      { "id": "тк", "label": "Тёплый", "unit": "people" }
+    ] },
+    { "id": "P4", "label": "P4", "lines": [
+      { "id": "сев", "label": "Север", "unit": "vehicles" }
+    ] }
+  ],
+  "slots": [
+    { "id": "s1", "label": "18:20", "startsAt": "2026-12-19T18:20:00+03:00", "opensAt": "2026-12-19T18:19:00+03:00" },
+    { "id": "s2", "label": "18:30", "startsAt": "2026-12-19T18:30:00+03:00", "opensAt": "2026-12-19T18:29:00+03:00" }
+  ]
+}

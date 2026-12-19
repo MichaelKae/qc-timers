@@ -1,0 +1,13 @@
+{
+  "id": "984f2809-bccb-4f3d-af72-997708e153a9",
+  "eventId": "example-2026-12-19-01",
+  "configRevision": 1,
+  "gateId": "4",
+  "lineId": "хк",
+  "mode": "timer",
+  "slotId": "s1",
+  "startedAt": "2026-12-19T18:20:37+03:00",
+  "endedAt": "2026-12-19T18:21:33+03:00",
+  "count": 42,
+  "waitSeconds": 56
+}

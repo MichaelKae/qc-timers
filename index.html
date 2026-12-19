@@ -17,9 +17,18 @@
       <button id="journal-toggle" type="button" aria-expanded="false">Журнал</button>
     </header>
     <p id="offline" role="status">Подготовка к работе без интернета…</p>
+    <section id="pilot-panel" class="setup" hidden aria-label="Событие тестовой смены">
+      <strong id="pilot-title"></strong>
+      <p id="pilot-status" role="status"></p>
+      <form id="pilot-login" hidden>
+        <label>Код тестовой смены <input id="pilot-token" type="password" required></label>
+        <button type="submit">Подключить</button>
+      </form>
+      <button id="pilot-sync" type="button" hidden>Обновить отправку</button>
+    </section>
     <div id="work">
       <section class="setup" aria-label="Настройки замера">
-        <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"></label>
+        <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"><select id="pilot-gate" hidden></select></label>
         <div class="slot-field"><span>Слот</span><strong id="slot"></strong></div>
         <div class="next-field">
           <span>Следующий слот</span>
@@ -29,8 +38,8 @@
       </section>
       <nav id="launch" aria-label="Запуск замера">
         <p id="launch-context"></p>
-        <button class="primary" data-track="cold" type="button">Холодный<span>+ Засечь</span></button>
-        <button class="primary" data-track="warm" type="button">Тёплый<span>+ Засечь</span></button>
+        <button class="primary" data-track="cold" type="button"><strong>Холодный</strong><span>+ Засечь</span></button>
+        <button class="primary" data-track="warm" type="button"><strong>Тёплый</strong><span>+ Засечь</span></button>
       </nav>
       <div id="tracks"></div>
     </div>
@@ -44,6 +53,25 @@
       <button id="notice-close" type="button" aria-label="Закрыть уведомление">×</button>
     </aside>
   </main>
+  <dialog id="finish-dialog" aria-labelledby="finish-title" aria-describedby="finish-context">
+    <form id="finish-form" class="sheet">
+      <header>
+        <h2 id="finish-title">Завершить замер?</h2>
+        <button id="finish-close" type="button" aria-label="Закрыть" autofocus>×</button>
+      </header>
+      <p id="finish-context"></p>
+      <output id="finish-duration" aria-label="Время ожидания"></output>
+      <label id="finish-count-field">
+        <span id="finish-count-label"></span>
+        <input id="finish-count" type="text" inputmode="numeric" pattern="0|[1-9][0-9]{0,2}" placeholder="—" required>
+      </label>
+      <div class="confirm-actions">
+        <button id="finish-back" type="button">К замеру</button>
+        <button id="finish-confirm" class="primary" type="submit" disabled>Подтвердить</button>
+      </div>
+      <p id="finish-error" role="status"></p>
+    </form>
+  </dialog>
   <dialog id="measurement-menu" aria-labelledby="menu-title" aria-describedby="menu-context">
     <div class="sheet">
       <header>
@@ -52,6 +80,7 @@
       </header>
       <p id="menu-context"></p>
       <div id="menu-actions">
+        <button id="menu-counter-open" type="button">Открыть кликер</button>
         <form id="menu-slot-form">
           <label for="menu-slot">Слот замера</label>
           <div class="slot-action">
@@ -61,6 +90,14 @@
         </form>
         <button id="menu-resume" type="button">Возобновить отсчёт</button>
         <button id="menu-discard" class="danger" type="button">Отменить замер</button>
+      </div>
+      <div id="menu-counter" hidden>
+        <output id="counter-value" aria-live="polite"></output>
+        <div class="counter-buttons">
+          <button id="counter-minus" type="button" aria-label="Убрать одного">−1</button>
+          <button id="counter-plus" class="primary" type="button" aria-label="Добавить одного">+1</button>
+        </div>
+        <button id="counter-done" type="button">К замеру</button>
       </div>
       <div id="menu-confirm" hidden>
         <p>Замер исчезнет из списка. Сразу после отмены его можно вернуть.</p>
@@ -80,9 +117,9 @@
   </template>
   <template id="row-template">
     <article class="row">
-      <div class="identity"><strong></strong><small></small><small class="gate-meta"></small></div>
+      <div class="identity"><strong></strong><small></small><small class="gate-meta"></small><small class="delivery" hidden></small></div>
       <output aria-live="off"></output>
-      <label class="people">Людей <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="—"></label>
+      <label class="people">Людей <input type="text" inputmode="numeric" pattern="0|[1-9][0-9]{0,2}" placeholder="—"></label>
       <button class="finish" type="button"></button>
       <button class="more" type="button" aria-haspopup="dialog">⋯</button>
     </article>

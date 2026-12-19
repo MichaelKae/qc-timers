@@ -17,7 +17,7 @@ p { margin: 8px 0; }
 #offline, #feedback, small { color: #475773; }
 #offline { font-size: .75rem; margin: 4px 0 8px; }
 #offline.offline-ready { color: #276047; }
-button, input {
+button, input, select {
   font: inherit;
   color: inherit;
   background: white;
@@ -45,7 +45,7 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
   gap: 6px;
 }
 .gate-field, .slot-field { font-size: .75rem; color: #475773; }
-.gate-field input {
+.gate-field input, .gate-field select {
   display: block;
   width: 100%;
   min-width: 0;
@@ -57,6 +57,14 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
 #slot, #next { min-height: 44px; display: flex; align-items: center; padding-inline: 5px; font-variant-numeric: tabular-nums; }
 #slot { font-size: 1.15rem; color: #172338; }
 #next { white-space: nowrap; font-size: .8rem; }
+#pilot-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+#pilot-title { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#pilot-status { font-size: .8rem; color: #475773; }
+#pilot-login { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+#pilot-login label { display: grid; flex: 1; min-width: 130px; }
+#pilot-login input { width: 100%; }
+#pilot-sync { font-size: .8rem; }
+.delivery { color: #276047; }
 .mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .875rem; }
 .mode input { min-height: auto; width: 19px; height: 19px; margin: 0 2px; }
 #launch {
@@ -70,6 +78,7 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
   background: #f4f6fb;
 }
 #launch button { min-height: 52px; text-align: left; padding-inline: 12px; font-weight: 700; }
+#launch:has(button[hidden]) button:not([hidden]) { grid-column: 1 / -1; }
 #launch button[data-track="warm"]:not(:disabled) { background: #854412; border-color: #854412; }
 #launch span { display: block; font-size: .78rem; font-weight: 500; }
 #launch-context { grid-column: 1 / -1; margin: 0; color: #475773; font-size: .75rem; overflow-wrap: anywhere; }
@@ -117,7 +126,7 @@ output { font-size: clamp(1.05rem, 5vw, 1.35rem); font-weight: 750; letter-spaci
 #feedback { flex: 1; margin: 0; padding: 5px 6px; color: inherit; font-size: .85rem; }
 #notice button { background: transparent; color: #fff; border-color: transparent; font-size: .85rem; }
 #notice-undo { font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
-#notice #notice-close, #menu-close { width: 44px; flex-shrink: 0; font-size: 1.25rem; }
+#notice #notice-close, #menu-close, #finish-close { width: 44px; flex-shrink: 0; font-size: 1.25rem; }
 dialog {
   width: min(100%, 500px);
   max-width: none;
@@ -140,6 +149,16 @@ dialog::backdrop { background: #17233891; }
 .danger { color: #9c252d; border-color: #e6bfc2; background: #fff5f5; }
 #menu-error { color: #9c252d; font-size: .875rem; }
 #menu-error:empty { margin: 0; }
+#finish-context { color: #475773; font-size: .875rem; overflow-wrap: anywhere; }
+#finish-duration { display: block; font-size: 2rem; }
+#finish-count-field { display: grid; gap: 4px; margin-block: 12px; }
+#finish-count { width: 100%; }
+#finish-error { color: #9c252d; font-size: .875rem; }
+#finish-error:empty { margin: 0; }
+#menu-counter { display: grid; gap: 10px; text-align: center; }
+#counter-value { font-size: 2rem; }
+.counter-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.counter-buttons button { min-height: 72px; font-size: 1.5rem; }
 @media (max-width: 340px) {
   .row, #journal .row { grid-template-columns: minmax(56px, 1fr) minmax(56px, 1fr) 53px auto 44px; gap: 3px; }
   .finish { padding-inline: 4px; }
