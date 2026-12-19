@@ -45,7 +45,7 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
   gap: 6px;
 }
 .gate-field, .slot-field { font-size: .75rem; color: #475773; }
-.gate-field input, .slot-field input {
+.gate-field input {
   display: block;
   width: 100%;
   min-width: 0;
@@ -53,10 +53,10 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
   font-size: 1rem;
   color: #172338;
 }
-.slot-field input { appearance: none; }
-.next-field { display: grid; gap: 2px; font-size: .75rem; color: #475773; }
-#next { white-space: nowrap; font-size: .825rem; background: #edf3fd; }
-#next:disabled { background: #e9edf4; }
+.slot-field, .next-field { display: grid; gap: 2px; font-size: .75rem; color: #475773; }
+#slot, #next { min-height: 44px; display: flex; align-items: center; padding-inline: 5px; font-variant-numeric: tabular-nums; }
+#slot { font-size: 1.15rem; color: #172338; }
+#next { white-space: nowrap; font-size: .8rem; }
 .mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .875rem; }
 .mode input { min-height: auto; width: 19px; height: 19px; margin: 0 2px; }
 #launch {
@@ -92,7 +92,7 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
 output { font-size: clamp(1.05rem, 5vw, 1.35rem); font-weight: 750; letter-spacing: -.035em; }
 .people { position: relative; font-size: .65rem; color: #475773; padding: 3px 4px 0; border: 1px solid #aebbd0; border-radius: 8px; height: 44px; }
 .people input { display: block; width: 100%; min-height: 24px; border: 0; padding: 0; font-size: 1rem; color: #172338; }
-.people:focus-within { outline: 2px solid #3968c5; outline-offset: 1px; border-color: #3968c5; }
+.people:focus-within { border-color: #3968c5; box-shadow: inset 0 0 0 1px #3968c5; }
 .people input:focus { outline: none; }
 .finish { font-size: .8rem; padding-inline: 7px; background: #edf3fd; }
 .more { font-size: 1.25rem; padding: 0; }

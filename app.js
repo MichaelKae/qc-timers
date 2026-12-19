@@ -19,17 +19,10 @@ function slotTime(date) {
   return clockFormat.format(date).slice(0, 5);
 }
 
-function currentSlot() {
-  const date = new Date();
-  date.setMinutes(Math.floor(date.getMinutes() / 10) * 10);
-  return slotTime(date);
-}
-
-function nextSlot(value) {
-  const date = new Date();
-  const [hours, minutes] = value.split(':').map(Number);
-  date.setHours(hours, minutes + 10);
-  return slotTime(date);
+function currentSlot(now = Date.now()) {
+  const date = new Date(now + 60_000);
+  date.setMinutes(Math.floor(date.getMinutes() / 10) * 10, 0, 0);
+  return date.getTime();
 }
 
 function slotTimestamp(value, reference = Date.now()) {
@@ -46,16 +39,17 @@ function slotIsOpen(timestamp, now = Date.now()) {
   return now >= timestamp - 60_000;
 }
 
-function activeTimer(gateName, timestamp, exceptId) {
+function activeTimer(gateName, track, timestamp, exceptId) {
   return state.records.find((item) =>
     item.id !== exceptId &&
     item.status === 'active' &&
     !item.countOnly &&
+    item.track === track &&
     item.gate.toLowerCase() === gateName.toLowerCase() &&
     (item.slotAt ?? slotTimestamp(item.slot, item.started)) === timestamp);
 }
 
-let state = { gate: '', slot: currentSlot(), records: [] };
+let state = { gate: '', records: [] };
 let canRead = true;
 let noticeTimeout;
 let selectedRecord;
@@ -107,8 +101,8 @@ function updateRecord(record, changes) {
 
 function restoreRecord(record, status, ended = null) {
   if (status === 'active' && !record.countOnly &&
-      activeTimer(record.gate, record.slotAt ?? slotTimestamp(record.slot, record.started), record.id)) {
-    const message = 'На этом гейте в этом слоте уже идёт замер.';
+      activeTimer(record.gate, record.track, record.slotAt ?? slotTimestamp(record.slot, record.started), record.id)) {
+    const message = 'В этом слоте на том же контуре и гейте уже идёт замер.';
     if (menu.open) menuError.textContent = message;
     else showNotice(message);
     return false;
@@ -168,8 +162,8 @@ find('#menu-slot-form').addEventListener('submit', (event) => {
     menuError.textContent = 'Этот слот ещё не открыт.';
     return;
   }
-  if (selectedRecord.status === 'active' && activeTimer(selectedRecord.gate, timestamp, selectedRecord.id)) {
-    menuError.textContent = 'В этом слоте уже идёт замер на том же гейте.';
+  if (selectedRecord.status === 'active' && activeTimer(selectedRecord.gate, selectedRecord.track, timestamp, selectedRecord.id)) {
+    menuError.textContent = 'В этом слоте на том же контуре и гейте уже идёт замер.';
     return;
   }
   if (updateRecord(selectedRecord, { slot: value, slotAt: timestamp })) {
@@ -248,8 +242,8 @@ function start(track) {
     return;
   }
   const started = Date.now();
-  const slotAt = mode.checked ? null : slotTimestamp(state.slot, started);
-  if (slotAt !== null && (!slotIsOpen(slotAt, started) || activeTimer(gate.value.trim(), slotAt))) {
+  const slotAt = mode.checked ? null : currentSlot(started);
+  if (slotAt !== null && activeTimer(gate.value.trim(), track, slotAt)) {
     refreshControls(started);
     return;
   }
@@ -259,7 +253,7 @@ function start(track) {
     track, started, title,
     sequence: state.records.filter((item) => item.title === title).length + 1,
     gate: gate.value.trim(),
-    slot: mode.checked ? '' : state.slot,
+    slot: slotAt === null ? '' : slotTime(slotAt),
     slotAt,
     countOnly: mode.checked,
     people: '',
@@ -304,39 +298,24 @@ function showJournal(show) {
   toggle.setAttribute('aria-expanded', String(show));
 }
 
-function updateSlot(value) {
-  if (value && value !== state.slot) {
-    if (slotIsOpen(slotTimestamp(value))) {
-      save({ slot: value });
-    } else {
-      showNotice('Слот открывается за минуту до начала');
-    }
-  }
-  slot.value = state.slot;
-  refreshControls();
-}
-
 function refreshControls(now = Date.now()) {
-  const current = slotTimestamp(state.slot, now);
-  const upcoming = nextSlot(state.slot);
-  const nextAt = slotTimestamp(upcoming, current);
-  const nextOpen = slotIsOpen(nextAt, now);
-  next.disabled = !nextOpen;
-  const nextLabel = nextOpen ? 'Открыть ' + upcoming : 'С ' + slotTime(nextAt - 60_000);
+  const current = currentSlot(now);
+  const currentLabel = slotTime(current);
+  const nextAt = current + 10 * 60_000;
+  const nextLabel = slotTime(nextAt) + ' с ' + slotTime(nextAt - 60_000);
+  if (slot.textContent !== currentLabel) slot.textContent = currentLabel;
   if (next.textContent !== nextLabel) next.textContent = nextLabel;
-  const occupied = activeTimer(gate.value.trim(), current);
-  const blocked = !mode.checked && (occupied || !slotIsOpen(current, now));
   const context = find('#launch-context');
   const gateLabel = gate.value.trim() ? `Гейт ${gate.value.trim()}` : 'Укажите гейт';
-  const contextLabel = mode.checked ? `${gateLabel} · только количество` : `${gateLabel} · слот ${state.slot}`;
+  const contextLabel = mode.checked ? `${gateLabel} · только количество` : `${gateLabel} · слот ${currentLabel}`;
   if (context.textContent !== contextLabel) context.textContent = contextLabel;
   for (const button of document.querySelectorAll('#launch .primary')) {
-    button.disabled = Boolean(blocked);
+    const occupied = !mode.checked && activeTimer(gate.value.trim(), button.dataset.track, current);
+    button.disabled = Boolean(occupied);
     const status = button.querySelector('span');
     let label = '+ Засечь';
     if (mode.checked) label = '+ Записать';
-    else if (occupied) label = occupied.track === button.dataset.track ? 'Замер идёт' : 'Слот занят';
-    else if (blocked) label = 'Слот закрыт';
+    else if (occupied) label = 'Замер идёт';
     if (status.textContent !== label) status.textContent = label;
   }
 }
@@ -353,11 +332,8 @@ gate.addEventListener('change', () => {
   }
   refreshControls();
 });
-slot.addEventListener('change', () => updateSlot(slot.value));
-next.addEventListener('click', () => updateSlot(nextSlot(state.slot)));
 mode.addEventListener('change', render);
 find('#journal-toggle').addEventListener('click', () => showJournal(journal.hidden));
-updateSlot(state.slot);
 render();
 
 function tick() {

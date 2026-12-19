@@ -20,10 +20,10 @@
     <div id="work">
       <section class="setup" aria-label="Настройки замера">
         <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"></label>
-        <label class="slot-field">Слот <input id="slot" type="time"></label>
+        <div class="slot-field"><span>Слот</span><strong id="slot"></strong></div>
         <div class="next-field">
-          <span id="next-label">Следующий слот</span>
-          <button id="next" type="button" aria-describedby="next-label"></button>
+          <span>Следующий слот</span>
+          <small id="next"></small>
         </div>
         <label class="mode"><input id="count-only" type="checkbox"> Только количество</label>
       </section>
