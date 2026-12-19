@@ -5,6 +5,10 @@ const gate = find('#gate');
 const slot = find('#slot');
 const next = find('#next');
 const feedback = find('#feedback');
+const notice = find('#notice');
+const noticeUndo = find('#notice-undo');
+const menu = find('#measurement-menu');
+const menuError = find('#menu-error');
 const mode = find('#count-only');
 const journal = find('#journal');
 const clockFormat = new Intl.DateTimeFormat('ru-RU', {
@@ -42,8 +46,8 @@ function slotIsOpen(timestamp, now = Date.now()) {
   return now >= timestamp - 60_000;
 }
 
-function hasActiveTimer(gateName, timestamp, exceptId) {
-  return state.records.some((item) =>
+function activeTimer(gateName, timestamp, exceptId) {
+  return state.records.find((item) =>
     item.id !== exceptId &&
     item.status === 'active' &&
     !item.countOnly &&
@@ -53,11 +57,31 @@ function hasActiveTimer(gateName, timestamp, exceptId) {
 
 let state = { gate: '', slot: currentSlot(), records: [] };
 let canRead = true;
+let noticeTimeout;
+let selectedRecord;
+
+function showNotice(message, action = null, actionLabel = 'Отменить') {
+  clearTimeout(noticeTimeout);
+  notice.hidden = false;
+  feedback.textContent = message;
+  noticeUndo.hidden = !action;
+  noticeUndo.textContent = actionLabel;
+  noticeUndo.onclick = action;
+  if (action) noticeTimeout = setTimeout(hideNotice, 12_000);
+}
+
+function hideNotice() {
+  notice.hidden = true;
+  noticeUndo.onclick = null;
+}
+
+find('#notice-close').addEventListener('click', hideNotice);
+
 try {
   state = JSON.parse(localStorage.getItem(storageKey)) ?? state;
 } catch {
   canRead = false;
-  feedback.textContent = 'Не удалось прочитать замеры на телефоне. Запись отключена.';
+  showNotice('Не удалось прочитать замеры на телефоне. Запись отключена.');
 }
 
 function save(changes) {
@@ -68,7 +92,9 @@ function save(changes) {
     state = updated;
     return true;
   } catch {
-    feedback.textContent = 'Не удалось сохранить изменение на телефоне.';
+    const message = 'Не удалось сохранить изменение на телефоне.';
+    if (menu.open) menuError.textContent = message;
+    else showNotice(message);
     return false;
   }
 }
@@ -78,6 +104,80 @@ function updateRecord(record, changes) {
     records: state.records.map((item) => item.id === record.id ? { ...item, ...changes } : item),
   });
 }
+
+function restoreRecord(record, status, ended = null) {
+  if (status === 'active' && !record.countOnly &&
+      activeTimer(record.gate, record.slotAt ?? slotTimestamp(record.slot, record.started), record.id)) {
+    const message = 'На этом гейте в этом слоте уже идёт замер.';
+    if (menu.open) menuError.textContent = message;
+    else showNotice(message);
+    return false;
+  }
+  if (!updateRecord(record, { status, ended })) return false;
+  if (menu.open) menu.close();
+  if (status === 'active') showJournal(false);
+  render();
+  showNotice(status === 'active' ? 'Замер снова активен' : 'Замер возвращён в журнал');
+  return true;
+}
+
+function discardRecord(record, reversible) {
+  if (!updateRecord(record, { status: 'cancelled' })) return;
+  if (menu.open) menu.close();
+  render();
+  const restore = reversible ? () => restoreRecord(record, record.status, record.ended) : null;
+  showNotice('Замер отменён', restore, 'Вернуть');
+}
+
+function showConfirmation(confirm) {
+  find('#menu-actions').hidden = confirm;
+  find('#menu-confirm').hidden = !confirm;
+  menuError.textContent = '';
+  if (confirm) find('#menu-back').focus();
+}
+
+function openMenu(id) {
+  selectedRecord = state.records.find((item) => item.id === id);
+  const { track, gate, slot, title, status, countOnly } = selectedRecord;
+  find('#menu-context').textContent = [tracks[track], `гейт ${gate}`, slot && `слот ${slot}`, `старт ${title}`]
+    .filter(Boolean).join(' · ');
+  find('#menu-slot-form').hidden = countOnly;
+  find('#menu-slot').value = slot;
+  find('#menu-resume').hidden = status !== 'finished' || countOnly;
+  showConfirmation(false);
+  menu.showModal();
+  find('#menu-close').focus();
+}
+
+find('#menu-close').addEventListener('click', () => menu.close());
+menu.addEventListener('click', (event) => {
+  if (event.target === menu) menu.close();
+});
+find('#menu-discard').addEventListener('click', () => showConfirmation(true));
+find('#menu-back').addEventListener('click', () => {
+  showConfirmation(false);
+  find('#menu-discard').focus();
+});
+find('#menu-confirm-discard').addEventListener('click', () => discardRecord(selectedRecord, true));
+find('#menu-resume').addEventListener('click', () => restoreRecord(selectedRecord, 'active'));
+find('#menu-slot-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const value = find('#menu-slot').value;
+  const timestamp = slotTimestamp(value, selectedRecord.started);
+  if (selectedRecord.status === 'active' && !slotIsOpen(timestamp)) {
+    menuError.textContent = 'Этот слот ещё не открыт.';
+    return;
+  }
+  if (selectedRecord.status === 'active' && activeTimer(selectedRecord.gate, timestamp, selectedRecord.id)) {
+    menuError.textContent = 'В этом слоте уже идёт замер на том же гейте.';
+    return;
+  }
+  if (updateRecord(selectedRecord, { slot: value, slotAt: timestamp })) {
+    menu.close();
+    render();
+    showNotice('Слот изменён');
+  }
+});
 
 function duration(record, now = Date.now()) {
   const seconds = Math.max(0, Math.floor(((record.ended ?? now) - record.started) / 1000));
@@ -97,10 +197,12 @@ function renderRow(record) {
   gateMeta.textContent = finished ? `${tracks[record.track]} · гейт ${record.gate}` : `Гейт ${record.gate}`;
   gateMeta.hidden = !finished && record.gate === gate.value.trim();
   const display = row.querySelector('output');
+  display.setAttribute('aria-label', 'Длительность замера');
   display.textContent = record.countOnly ? '—' : duration(record);
   if (record.status === 'active' && !record.countOnly) display.dataset.started = record.started;
 
   const count = row.querySelector('.people input');
+  count.setAttribute('aria-label', `Людей, ${tracks[record.track].toLowerCase()} контур, старт ${record.title}`);
   count.value = record.people;
   count.addEventListener('input', () => {
     const digits = count.value.replace(/[^0-9]/g, '');
@@ -115,66 +217,39 @@ function renderRow(record) {
       const result = record.countOnly ? count.value : `${count.value}\t${duration(record)}`;
       try {
         await navigator.clipboard.writeText(result);
-        feedback.textContent = 'Результат скопирован.';
+        showNotice('Результат скопирован');
       } catch {
-        feedback.textContent = 'Копирование недоступно. Значения видны в строке журнала.';
+        showNotice('Копирование недоступно. Значения видны в журнале.');
       }
       return;
     }
     if (record.countOnly && count.value === '') {
       count.focus();
-      feedback.textContent = 'Введите количество людей.';
+      showNotice('Введите количество людей');
       return;
     }
     if (updateRecord(record, { status: 'finished', ended: Date.now() })) {
       render();
-      feedback.textContent = 'Замер сохранён в журнале.';
+      showNotice('Замер сохранён', () => restoreRecord(record, 'active'), 'Вернуть в работу');
     }
   });
 
-  const editSlot = row.querySelector('.actions input');
-  editSlot.closest('label').hidden = record.countOnly;
-  editSlot.value = record.slot;
-  editSlot.addEventListener('change', () => {
-    const timestamp = slotTimestamp(editSlot.value, record.started);
-    if (editSlot.value && record.status === 'active' &&
-        (!slotIsOpen(timestamp) || hasActiveTimer(record.gate, timestamp, record.id))) {
-      feedback.textContent = 'Слот ещё не открыт или в нём уже идёт замер.';
-    } else if (editSlot.value && updateRecord(record, { slot: editSlot.value, slotAt: timestamp })) {
-      render();
-      return;
-    }
-    editSlot.value = record.slot;
-  });
-
-  const undo = row.querySelector('.undo');
-  const resume = finished && !record.countOnly;
-  undo.textContent = resume ? 'Возобновить отсчёт' : 'Отменить замер';
-  undo.addEventListener('click', () => {
-    if (resume && hasActiveTimer(record.gate, record.slotAt ?? slotTimestamp(record.slot, record.started), record.id)) {
-      feedback.textContent = 'На этом гейте в этом слоте уже идёт замер.';
-      return;
-    }
-    const status = resume ? 'active' : 'cancelled';
-    if (updateRecord(record, { status, ended: null })) {
-      if (resume) showJournal(false);
-      render();
-      feedback.textContent = resume ? 'Отсчёт возобновлён.' : 'Замер отменён.';
-    }
-  });
+  const more = row.querySelector('.more');
+  more.setAttribute('aria-label', `Действия с замером ${record.title}${duplicate ? ' №' + record.sequence : ''}`);
+  more.addEventListener('click', () => openMenu(record.id));
 
   return row;
 }
 
-function start(track, rows) {
+function start(track) {
   if (!gate.value.trim()) {
     gate.focus();
-    feedback.textContent = 'Укажите гейт перед первым замером.';
+    showNotice('Укажите гейт перед первым замером');
     return;
   }
   const started = Date.now();
   const slotAt = mode.checked ? null : slotTimestamp(state.slot, started);
-  if (slotAt !== null && (!slotIsOpen(slotAt, started) || hasActiveTimer(gate.value.trim(), slotAt))) {
+  if (slotAt !== null && (!slotIsOpen(slotAt, started) || activeTimer(gate.value.trim(), slotAt))) {
     refreshControls(started);
     return;
   }
@@ -192,24 +267,25 @@ function start(track, rows) {
     ended: null,
   };
   if (save({ gate: record.gate, records: [...state.records, record] })) {
-    if (record.sequence > 1) render();
-    else rows.append(renderRow(record));
-    refreshControls();
-    feedback.textContent = '';
+    render();
+    showNotice(`Замер ${record.title} начат`, () => discardRecord(record, false), 'Отменить старт');
   }
 }
 
 function render() {
   const trackSections = Object.entries(tracks).map(([track, name]) => {
     const section = find('#track-template').content.firstElementChild.cloneNode(true);
+    section.dataset.track = track;
     section.querySelector('h2').textContent = name;
     const rows = section.querySelector('.rows');
-    const button = section.querySelector('button');
-    button.textContent = mode.checked ? '+ Записать' : '+ Засечь';
-    button.addEventListener('click', () => start(track, rows));
-    rows.replaceChildren(...state.records
-      .filter((record) => record.track === track && record.status === 'active')
-      .map(renderRow));
+    const active = state.records.filter((record) => record.track === track && record.status === 'active');
+    rows.replaceChildren(...active.map(renderRow));
+    if (!active.length) {
+      const empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = 'Нет активных замеров';
+      rows.append(empty);
+    }
     return section;
   });
   find('#tracks').replaceChildren(...trackSections);
@@ -233,7 +309,7 @@ function updateSlot(value) {
     if (slotIsOpen(slotTimestamp(value))) {
       save({ slot: value });
     } else {
-      feedback.textContent = 'Слот открывается за минуту до начала.';
+      showNotice('Слот открывается за минуту до начала');
     }
   }
   slot.value = state.slot;
@@ -246,27 +322,36 @@ function refreshControls(now = Date.now()) {
   const nextAt = slotTimestamp(upcoming, current);
   const nextOpen = slotIsOpen(nextAt, now);
   next.disabled = !nextOpen;
-  const nextLabel = nextOpen ? 'Открыть ' + upcoming : 'Доступен с ' + slotTime(nextAt - 60_000);
+  const nextLabel = nextOpen ? 'Открыть ' + upcoming : 'С ' + slotTime(nextAt - 60_000);
   if (next.textContent !== nextLabel) next.textContent = nextLabel;
-  const occupied = hasActiveTimer(gate.value.trim(), current);
+  const occupied = activeTimer(gate.value.trim(), current);
   const blocked = !mode.checked && (occupied || !slotIsOpen(current, now));
-  const label = mode.checked ? '+ Записать' : occupied ? 'Замер идёт' : blocked ? 'Слот закрыт' : '+ Засечь';
-  for (const button of document.querySelectorAll('#tracks .primary')) {
-    button.disabled = blocked;
-    if (button.textContent !== label || !button.hasAttribute('aria-label')) {
-      button.textContent = label;
-      button.setAttribute('aria-label', label + ' · ' + button.closest('.track').querySelector('h2').textContent);
-    }
+  const context = find('#launch-context');
+  const gateLabel = gate.value.trim() ? `Гейт ${gate.value.trim()}` : 'Укажите гейт';
+  const contextLabel = mode.checked ? `${gateLabel} · только количество` : `${gateLabel} · слот ${state.slot}`;
+  if (context.textContent !== contextLabel) context.textContent = contextLabel;
+  for (const button of document.querySelectorAll('#launch .primary')) {
+    button.disabled = Boolean(blocked);
+    const status = button.querySelector('span');
+    let label = '+ Засечь';
+    if (mode.checked) label = '+ Записать';
+    else if (occupied) label = occupied.track === button.dataset.track ? 'Замер идёт' : 'Слот занят';
+    else if (blocked) label = 'Слот закрыт';
+    if (status.textContent !== label) status.textContent = label;
   }
 }
 
 gate.value = state.gate;
+for (const button of document.querySelectorAll('#launch .primary')) {
+  button.addEventListener('click', () => start(button.dataset.track));
+}
 gate.addEventListener('input', () => refreshControls());
 gate.addEventListener('change', () => {
   if (!save({ gate: gate.value.trim() })) return;
   for (const meta of document.querySelectorAll('.gate-meta[data-gate]')) {
     meta.hidden = meta.dataset.gate === state.gate;
   }
+  refreshControls();
 });
 slot.addEventListener('change', () => updateSlot(slot.value));
 next.addEventListener('click', () => updateSlot(nextSlot(state.slot)));

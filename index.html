@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fb">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -21,36 +21,70 @@
       <section class="setup" aria-label="Настройки замера">
         <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"></label>
         <label class="slot-field">Слот <input id="slot" type="time"></label>
-        <button id="next" type="button"></button>
+        <div class="next-field">
+          <span id="next-label">Следующий слот</span>
+          <button id="next" type="button" aria-describedby="next-label"></button>
+        </div>
         <label class="mode"><input id="count-only" type="checkbox"> Только количество</label>
       </section>
+      <nav id="launch" aria-label="Запуск замера">
+        <p id="launch-context"></p>
+        <button class="primary" data-track="cold" type="button">Холодный<span>+ Засечь</span></button>
+        <button class="primary" data-track="warm" type="button">Тёплый<span>+ Засечь</span></button>
+      </nav>
       <div id="tracks"></div>
     </div>
     <section id="journal" hidden>
       <h2>Журнал замеров</h2>
       <div id="results"></div>
     </section>
-    <p id="feedback" role="status"></p>
+    <aside id="notice" hidden>
+      <p id="feedback" role="status"></p>
+      <button id="notice-undo" type="button" hidden>Отменить</button>
+      <button id="notice-close" type="button" aria-label="Закрыть уведомление">×</button>
+    </aside>
   </main>
+  <dialog id="measurement-menu" aria-labelledby="menu-title" aria-describedby="menu-context">
+    <div class="sheet">
+      <header>
+        <h2 id="menu-title">Действия с замером</h2>
+        <button id="menu-close" type="button" aria-label="Закрыть">×</button>
+      </header>
+      <p id="menu-context"></p>
+      <div id="menu-actions">
+        <form id="menu-slot-form">
+          <label for="menu-slot">Слот замера</label>
+          <div class="slot-action">
+            <input id="menu-slot" type="time" required>
+            <button type="submit">Сохранить</button>
+          </div>
+        </form>
+        <button id="menu-resume" type="button">Возобновить отсчёт</button>
+        <button id="menu-discard" class="danger" type="button">Отменить замер</button>
+      </div>
+      <div id="menu-confirm" hidden>
+        <p>Замер исчезнет из списка. Сразу после отмены его можно вернуть.</p>
+        <div class="confirm-actions">
+          <button id="menu-back" type="button">Оставить</button>
+          <button id="menu-confirm-discard" class="danger" type="button">Отменить замер</button>
+        </div>
+      </div>
+      <p id="menu-error" role="status"></p>
+    </div>
+  </dialog>
   <template id="track-template">
     <section class="track">
-      <header><h2></h2><button class="primary" type="button">+ Засечь</button></header>
+      <h2></h2>
       <div class="rows"></div>
     </section>
   </template>
   <template id="row-template">
     <article class="row">
       <div class="identity"><strong></strong><small></small><small class="gate-meta"></small></div>
-      <output></output>
+      <output aria-live="off"></output>
       <label class="people">Людей <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="—"></label>
       <button class="finish" type="button"></button>
-      <details>
-        <summary aria-label="Действия с замером">⋯</summary>
-        <div class="actions">
-          <label>Слот замера <input type="time"></label>
-          <button class="undo" type="button"></button>
-        </div>
-      </details>
+      <button class="more" type="button" aria-haspopup="dialog">⋯</button>
     </article>
   </template>
 </body>
