@@ -68,9 +68,11 @@ function renderRow(record) {
   const finished = record.status === 'finished';
   const duplicate = state.records.filter((item) => item.title === record.title).length > 1;
   row.querySelector('strong').textContent = record.title + (duplicate ? ` №${record.sequence}` : '');
-  row.querySelector('small').textContent = finished
-    ? `${tracks[record.track]} · гейт ${record.gate} · ${record.slot || 'до открытия'}`
-    : `гейт ${record.gate} · ${record.slot || 'до открытия'}`;
+  row.querySelector('small').textContent = record.slot ? `Слот ${record.slot}` : 'До открытия';
+  const gateMeta = row.querySelector('.gate-meta');
+  if (!finished) gateMeta.dataset.gate = record.gate;
+  gateMeta.textContent = finished ? `${tracks[record.track]} · гейт ${record.gate}` : `Гейт ${record.gate}`;
+  gateMeta.hidden = !finished && record.gate === gate.value.trim();
   const display = row.querySelector('output');
   display.textContent = record.countOnly ? '—' : duration(record);
   if (record.status === 'active' && !record.countOnly) display.dataset.started = record.started;
@@ -192,7 +194,12 @@ function updateSlot(value) {
 }
 
 gate.value = state.gate;
-gate.addEventListener('change', () => save({ gate: gate.value.trim() }));
+gate.addEventListener('change', () => {
+  if (!save({ gate: gate.value.trim() })) return;
+  for (const meta of document.querySelectorAll('.gate-meta[data-gate]')) {
+    meta.hidden = meta.dataset.gate === state.gate;
+  }
+});
 slot.addEventListener('change', () => updateSlot(slot.value));
 next.addEventListener('click', () => updateSlot(nextSlot(state.slot)));
 mode.addEventListener('change', render);
@@ -215,9 +222,17 @@ window.addEventListener('pageshow', tick);
 async function prepareOffline() {
   const status = find('#offline');
   try {
+    let controlled = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (controlled && document.visibilityState === 'visible') {
+        status.textContent = 'Обновление готово. Перезагрузите страницу.';
+      }
+      controlled = true;
+    });
     await navigator.serviceWorker.register('./sw.js');
     await navigator.serviceWorker.ready;
     status.textContent = 'Готово к работе без интернета';
+    status.classList.add('offline-ready');
   } catch {
     status.textContent = 'Автономный режим недоступен. Откройте приложение по HTTPS.';
   }

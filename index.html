@@ -19,8 +19,8 @@
     <p id="offline" role="status">Подготовка к работе без интернета…</p>
     <div id="work">
       <section class="setup" aria-label="Настройки замера">
-        <label>Гейт <input id="gate" placeholder="Например, 4" maxlength="40"></label>
-        <label>Слот <input id="slot" type="time"></label>
+        <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"></label>
+        <label class="slot-field">Слот <input id="slot" type="time"></label>
         <button id="next" type="button"></button>
         <label class="mode"><input id="count-only" type="checkbox"> Только количество</label>
       </section>
@@ -40,7 +40,7 @@
   </template>
   <template id="row-template">
     <article class="row">
-      <div class="identity"><strong></strong><small></small></div>
+      <div class="identity"><strong></strong><small></small><small class="gate-meta"></small></div>
       <output></output>
       <label class="people">Людей <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="—"></label>
       <button class="finish" type="button"></button>

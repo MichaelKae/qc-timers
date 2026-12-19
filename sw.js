@@ -1,12 +1,15 @@
-const cacheName = 'qc-timers-v1';
+const cacheName = 'qc-timers-v2';
 const files = [
   './index.html', './app.js', './styles.css', './manifest.webmanifest',
   './icon-192.png', './icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) =>
-    cache.addAll(files.map((file) => new Request(file, { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(files.map((file) => new Request(file, { cache: 'reload' })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
