@@ -25,6 +25,7 @@ button, input, summary {
   padding: 5px 8px;
 }
 button, summary { cursor: pointer; }
+button:disabled { cursor: default; color: #475773; background: #e9edf4; border-color: #d6deeb; }
 :focus-visible { outline: 3px solid #3968c5; outline-offset: 2px; }
 .primary { background: #184a99; color: white; border-color: #184a99; }
 .setup, .track, #journal {
@@ -51,6 +52,7 @@ button, summary { cursor: pointer; }
 }
 .slot-field input { appearance: none; }
 #next { white-space: nowrap; font-size: .825rem; background: #edf3fd; }
+#next:disabled { background: #e9edf4; }
 .mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: .85rem; }
 .mode input { min-height: auto; width: 19px; height: 19px; margin: 0 2px; }
 .track { padding-block: 7px; }

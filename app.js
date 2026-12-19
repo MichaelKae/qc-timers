@@ -28,6 +28,29 @@ function nextSlot(value) {
   return slotTime(date);
 }
 
+function slotTimestamp(value, reference = Date.now()) {
+  const date = new Date(reference);
+  const [hours, minutes] = value.split(':').map(Number);
+  date.setHours(hours, minutes, 0, 0);
+  const difference = date.getTime() - reference;
+  if (difference < -12 * 60 * 60 * 1000) date.setDate(date.getDate() + 1);
+  if (difference > 12 * 60 * 60 * 1000) date.setDate(date.getDate() - 1);
+  return date.getTime();
+}
+
+function slotIsOpen(timestamp, now = Date.now()) {
+  return now >= timestamp - 60_000;
+}
+
+function hasActiveTimer(gateName, timestamp, exceptId) {
+  return state.records.some((item) =>
+    item.id !== exceptId &&
+    item.status === 'active' &&
+    !item.countOnly &&
+    item.gate.toLowerCase() === gateName.toLowerCase() &&
+    (item.slotAt ?? slotTimestamp(item.slot, item.started)) === timestamp);
+}
+
 let state = { gate: '', slot: currentSlot(), records: [] };
 let canRead = true;
 try {
@@ -113,14 +136,25 @@ function renderRow(record) {
   editSlot.closest('label').hidden = record.countOnly;
   editSlot.value = record.slot;
   editSlot.addEventListener('change', () => {
-    if (editSlot.value && updateRecord(record, { slot: editSlot.value })) render();
-    else editSlot.value = state.records.find((item) => item.id === record.id).slot;
+    const timestamp = slotTimestamp(editSlot.value, record.started);
+    if (editSlot.value && record.status === 'active' &&
+        (!slotIsOpen(timestamp) || hasActiveTimer(record.gate, timestamp, record.id))) {
+      feedback.textContent = 'Слот ещё не открыт или в нём уже идёт замер.';
+    } else if (editSlot.value && updateRecord(record, { slot: editSlot.value, slotAt: timestamp })) {
+      render();
+      return;
+    }
+    editSlot.value = record.slot;
   });
 
   const undo = row.querySelector('.undo');
   const resume = finished && !record.countOnly;
   undo.textContent = resume ? 'Возобновить отсчёт' : 'Отменить замер';
   undo.addEventListener('click', () => {
+    if (resume && hasActiveTimer(record.gate, record.slotAt ?? slotTimestamp(record.slot, record.started), record.id)) {
+      feedback.textContent = 'На этом гейте в этом слоте уже идёт замер.';
+      return;
+    }
     const status = resume ? 'active' : 'cancelled';
     if (updateRecord(record, { status, ended: null })) {
       if (resume) showJournal(false);
@@ -139,6 +173,11 @@ function start(track, rows) {
     return;
   }
   const started = Date.now();
+  const slotAt = mode.checked ? null : slotTimestamp(state.slot, started);
+  if (slotAt !== null && (!slotIsOpen(slotAt, started) || hasActiveTimer(gate.value.trim(), slotAt))) {
+    refreshControls(started);
+    return;
+  }
   const title = clockFormat.format(started);
   const record = {
     id: crypto.randomUUID(),
@@ -146,6 +185,7 @@ function start(track, rows) {
     sequence: state.records.filter((item) => item.title === title).length + 1,
     gate: gate.value.trim(),
     slot: mode.checked ? '' : state.slot,
+    slotAt,
     countOnly: mode.checked,
     people: '',
     status: 'active',
@@ -154,6 +194,7 @@ function start(track, rows) {
   if (save({ gate: record.gate, records: [...state.records, record] })) {
     if (record.sequence > 1) render();
     else rows.append(renderRow(record));
+    refreshControls();
     feedback.textContent = '';
   }
 }
@@ -165,7 +206,6 @@ function render() {
     const rows = section.querySelector('.rows');
     const button = section.querySelector('button');
     button.textContent = mode.checked ? '+ Записать' : '+ Засечь';
-    button.setAttribute('aria-label', button.textContent + ' · ' + name);
     button.addEventListener('click', () => start(track, rows));
     rows.replaceChildren(...state.records
       .filter((record) => record.track === track && record.status === 'active')
@@ -177,6 +217,7 @@ function render() {
   const resultsBox = find('#results');
   resultsBox.replaceChildren(...results.map(renderRow));
   if (!results.length) resultsBox.textContent = 'Готовых замеров пока нет.';
+  refreshControls();
 }
 
 function showJournal(show) {
@@ -188,12 +229,39 @@ function showJournal(show) {
 }
 
 function updateSlot(value) {
-  if (value && value !== state.slot) save({ slot: value });
+  if (value && value !== state.slot) {
+    if (slotIsOpen(slotTimestamp(value))) {
+      save({ slot: value });
+    } else {
+      feedback.textContent = 'Слот открывается за минуту до начала.';
+    }
+  }
   slot.value = state.slot;
-  next.textContent = 'Открыть ' + nextSlot(state.slot);
+  refreshControls();
+}
+
+function refreshControls(now = Date.now()) {
+  const current = slotTimestamp(state.slot, now);
+  const upcoming = nextSlot(state.slot);
+  const nextAt = slotTimestamp(upcoming, current);
+  const nextOpen = slotIsOpen(nextAt, now);
+  next.disabled = !nextOpen;
+  const nextLabel = nextOpen ? 'Открыть ' + upcoming : 'Доступен с ' + slotTime(nextAt - 60_000);
+  if (next.textContent !== nextLabel) next.textContent = nextLabel;
+  const occupied = hasActiveTimer(gate.value.trim(), current);
+  const blocked = !mode.checked && (occupied || !slotIsOpen(current, now));
+  const label = mode.checked ? '+ Записать' : occupied ? 'Замер идёт' : blocked ? 'Слот закрыт' : '+ Засечь';
+  for (const button of document.querySelectorAll('#tracks .primary')) {
+    button.disabled = blocked;
+    if (button.textContent !== label || !button.hasAttribute('aria-label')) {
+      button.textContent = label;
+      button.setAttribute('aria-label', label + ' · ' + button.closest('.track').querySelector('h2').textContent);
+    }
+  }
 }
 
 gate.value = state.gate;
+gate.addEventListener('input', () => refreshControls());
 gate.addEventListener('change', () => {
   if (!save({ gate: gate.value.trim() })) return;
   for (const meta of document.querySelectorAll('.gate-meta[data-gate]')) {
@@ -209,6 +277,7 @@ render();
 
 function tick() {
   const now = Date.now();
+  refreshControls(now);
   for (const display of document.querySelectorAll('output[data-started]')) {
     const value = duration({ started: Number(display.dataset.started) }, now);
     if (display.textContent !== value) display.textContent = value;
