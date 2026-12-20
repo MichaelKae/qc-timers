@@ -512,7 +512,7 @@ function isClosed(place, now) {
 }
 
 function pilotIsOpen(shift, now) {
-  return Date.parse(shift.startsAt) <= now && now < Date.parse(shift.expiresAt);
+  return !state.workClosed && Date.parse(shift.startsAt) <= now && now < Date.parse(shift.expiresAt);
 }
 
 function configureGate() {
@@ -562,11 +562,19 @@ async function syncPilot(refresh = false) {
         message.textContent = 'Введите код для связи с тестовым сервером.';
         return;
       }
+      if (code === 200 && data === null) {
+        if (!state.workClosed && save({ workClosed: true })) refreshControls();
+        panel.hidden = false;
+        message.textContent = 'Рабочая смена закрыта. Замеры остаются на телефоне.';
+        return;
+      }
       if (code === 200 && data && JSON.stringify(data) !== JSON.stringify(state.pilotShift)) {
-        if (save({ pilotShift: data })) {
+        if (save({ pilotShift: data, workClosed: false })) {
           configureGate();
           render();
         }
+      } else if (code === 200 && data && state.workClosed && save({ workClosed: false })) {
+        refreshControls();
       }
       if (!state.pilotShift) return;
     }
@@ -591,6 +599,10 @@ async function syncPilot(refresh = false) {
       if (response.code === 401) {
         find('#pilot-login').hidden = false;
         message.textContent = 'Введите код для отправки замеров.';
+        return;
+      }
+      if (response.code === 403 && ['work_shift_closed', 'measurement_outside_work_shift'].includes(response.data?.error)) {
+        message.textContent = 'Отправка вне рабочей смены закрыта. Замер сохранён на телефоне.';
         return;
       }
       if (response.code >= 500) break;

@@ -1,4 +1,8 @@
 const SESSION_KEY = 'qc-timers-pilot-token';
+// The Pages deployment can point this at its approved HTTPS API.
+const PAGES_ORIGIN = 'https://michaelkae.github.io';
+const PAGES_API_BASE = 'https://qc-timers.tail20e16b.ts.net/api/v1/';
+const API_BASE = location.origin === PAGES_ORIGIN ? PAGES_API_BASE : './api/v1/';
 
 export async function pilotRequest(route, payload) {
   const headers = { Accept: 'application/json' };
@@ -10,8 +14,9 @@ export async function pilotRequest(route, payload) {
     options.method = 'POST';
     options.body = JSON.stringify(payload);
   }
-  const response = await fetch('./api/v1/' + route, options);
-  return { code: response.status, data: response.ok ? await response.json() : null };
+  const response = await fetch(API_BASE + route, options);
+  const json = response.headers.get('Content-Type')?.includes('application/json');
+  return { code: response.status, data: json ? await response.json() : null };
 }
 
 export function setPilotToken(token) {
