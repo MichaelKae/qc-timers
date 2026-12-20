@@ -1,4 +1,4 @@
-const cacheName = 'qc-timers-v14';
+const cacheName = 'qc-timers-v15';
 const files = [
   './index.html', './app.js', './pilot.js', './styles.css', './manifest.webmanifest',
   './icon-192.png', './icon-512.png',

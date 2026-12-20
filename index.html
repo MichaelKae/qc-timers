@@ -29,7 +29,11 @@
     <div id="work">
       <section class="setup" aria-label="Настройки замера">
         <label class="gate-field">Гейт <input id="gate" placeholder="№" maxlength="40"><select id="pilot-gate" hidden></select></label>
-        <div class="slot-field"><span>Слот</span><strong id="slot"></strong></div>
+        <div class="slot-field">
+          <label for="slot-picker">Слот записи</label>
+          <strong id="slot"></strong>
+          <select id="slot-picker" hidden></select>
+        </div>
         <div class="next-field">
           <span>Следующий слот</span>
           <small id="next"></small>
@@ -60,6 +64,7 @@
         <button id="finish-close" type="button" aria-label="Закрыть" autofocus>×</button>
       </header>
       <p id="finish-context"></p>
+      <label id="finish-slot-field" hidden>Слот записи <select id="finish-slot"></select></label>
       <output id="finish-duration" aria-label="Время ожидания"></output>
       <label id="finish-count-field">
         <span id="finish-count-label"></span>

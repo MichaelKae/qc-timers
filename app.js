@@ -8,6 +8,7 @@ const manualGate = find('#gate');
 const pilotGate = find('#pilot-gate');
 let gate = manualGate;
 const slot = find('#slot');
+const slotPicker = find('#slot-picker');
 const next = find('#next');
 const feedback = find('#feedback');
 const notice = find('#notice');
@@ -63,6 +64,8 @@ let canRead = true;
 let noticeTimeout;
 let selectedRecord;
 let finishDraft;
+let manualSlot;
+let slotOptionsKey;
 let syncing = false;
 let pilotAvailable = false;
 
@@ -271,12 +274,19 @@ function confirmFinish(id) {
   finishDraft = { id, ended };
   find('#finish-context').textContent = [
     lineLabel(record), `гейт ${record.gate}`, record.slot ? `слот ${record.slot}` : 'до открытия',
-    `замер №${attemptNumber(record)}`, `старт ${record.title}`,
+    `старт ${record.title}`,
   ].join(' · ');
   const preview = find('#finish-duration');
   preview.hidden = record.countOnly;
   preview.textContent = record.countOnly ? '' : duration({ ...record, ended });
   const input = find('#finish-count');
+  const slots = record.pilot && !record.countOnly && record.pilot.eventId === state.pilotShift?.eventId
+    ? slotsForGate(state.pilotShift, record.gate).filter((item) => Date.parse(item.opensAt) <= record.started)
+    : [];
+  const finishSlot = find('#finish-slot');
+  finishSlot.replaceChildren(...slots.map((item) => new Option(slotDescription(item), item.id)));
+  finishSlot.value = record.pilot?.slotId ?? '';
+  find('#finish-slot-field').hidden = !finishSlot.value;
   setCountField(input, record.people);
   refreshFinishConfirmation();
   find('#finish-count-label').textContent = record.pilot?.unit === 'vehicles' ? 'Машин' : 'Людей';
@@ -304,6 +314,13 @@ find('#finish-form').addEventListener('submit', (event) => {
   const people = normalizeCount(find('#finish-count').value);
   if (people === null || people === '') return;
   const changes = { status: 'finished', ended: finishDraft.ended, finishedAt: Date.now(), people };
+  if (!find('#finish-slot-field').hidden) {
+    const choice = slotsForGate(state.pilotShift, record.gate).find((item) => item.id === find('#finish-slot').value);
+    if (!choice || Date.parse(choice.opensAt) > record.started) return;
+    changes.slot = choice.label;
+    changes.slotAt = Date.parse(choice.startsAt);
+    changes.pilot = { ...record.pilot, slotId: choice.id, slotNumber: choice.number };
+  }
   if (!updateRecord(record, changes)) return;
   finishDialog.close();
   render();
@@ -316,8 +333,10 @@ function renderRow(record) {
   const finished = record.status === 'finished';
   const duplicate = state.records.filter((item) => item.title === record.title).length > 1;
   row.querySelector('strong').textContent = record.title + (duplicate ? ` №${record.sequence}` : '');
-  row.querySelector('small').textContent = record.slot ? `Слот ${record.slot}` : 'До открытия';
-  row.querySelector('.attempt').textContent = `Замер №${attemptNumber(record)}`;
+  row.querySelector('small').textContent = record.pilot?.slotNumber
+    ? `Замер №${record.pilot.slotNumber} · ${record.slot}` : record.slot ? `Слот ${record.slot}` : 'До открытия';
+  const attempt = attemptNumber(record);
+  row.querySelector('.attempt').textContent = attempt > 1 ? `Попытка №${attempt}` : '';
   const gateMeta = row.querySelector('.gate-meta');
   if (!finished && !record.pilot) gateMeta.dataset.gate = record.gate;
   gateMeta.textContent = finished || record.pilot ? `${lineLabel(record)} · гейт ${record.gate}` : `Гейт ${record.gate}`;
@@ -382,6 +401,21 @@ function attemptNumber(record) {
   return number;
 }
 
+function slotsForGate(shift, gateId) {
+  return shift.gates.find((item) => item.id === gateId)?.slots ?? shift.slots;
+}
+
+function slotDescription(item) {
+  return item.number ? `№${item.number} · ${item.label}` : item.label;
+}
+
+function pickSlot(shift, gateId, now) {
+  const slots = slotsForGate(shift, gateId);
+  const selected = manualSlot?.eventId === shift.eventId && manualSlot.gateId === gateId
+    ? slots.find((item) => item.id === manualSlot.id && Date.parse(item.opensAt) <= now) : null;
+  return selected || availableSlot({ slots }, now);
+}
+
 function start(track) {
   if (!gate.value.trim()) {
     gate.focus();
@@ -390,13 +424,14 @@ function start(track) {
   }
   const started = Date.now();
   const shift = state.pilotShift;
-  const selectedSlot = shift && availableSlot(shift, started);
+  const selectedSlot = shift && pickSlot(shift, gate.value, started);
   const line = shift && pilotLine(track);
   if (shift && (!line || !pilotIsOpen(shift, started) || (!mode.checked && !selectedSlot))) return;
   const slotAt = mode.checked ? null : shift ? Date.parse(selectedSlot.startsAt) : currentSlot(started);
   const pilot = shift ? {
     eventId: shift.eventId, revision: shift.revision, lineId: line.id, lineLabel: line.label,
     unit: line.unit, slotId: mode.checked ? null : selectedSlot.id,
+    slotNumber: mode.checked ? null : selectedSlot.number,
   } : null;
   if (slotAt !== null && activeTimer(gate.value.trim(), track, slotAt, null, pilot)) {
     refreshControls(started);
@@ -465,11 +500,27 @@ function renderScreen() {
 
 function refreshControls(now = Date.now()) {
   const shift = state.pilotShift;
-  const selectedSlot = shift && availableSlot(shift, now);
+  const selectedSlot = shift && pickSlot(shift, gate.value, now);
+  const slots = shift ? slotsForGate(shift, gate.value) : [];
+  const opened = slots.filter((item) => Date.parse(item.opensAt) <= now);
+  slotPicker.hidden = !shift || !opened.length || mode.checked;
+  slot.hidden = !slotPicker.hidden;
+  if (!slotPicker.hidden) {
+    const automatic = availableSlot({ slots }, now);
+    const options = [['', 'По времени · ' + (automatic ? slotDescription(automatic) : '—')],
+      ...opened.map((item) => [item.id, slotDescription(item)])];
+    const key = JSON.stringify(options);
+    if (slotOptionsKey !== key) {
+      slotPicker.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
+      slotOptionsKey = key;
+    }
+    const selected = manualSlot?.eventId === shift.eventId && manualSlot.gateId === gate.value ? manualSlot.id : '';
+    if (slotPicker.value !== selected) slotPicker.value = opened.some((item) => item.id === selected) ? selected : '';
+  }
   const current = shift ? Date.parse(selectedSlot?.startsAt) : currentSlot(now);
   const currentLabel = shift ? selectedSlot?.label ?? '—' : slotTime(current);
   const nextAt = current + 10 * 60_000;
-  const upcoming = shift?.slots.find((item) => Date.parse(item.opensAt) > now);
+  const upcoming = slots.find((item) => Date.parse(item.opensAt) > now);
   const nextLabel = shift
     ? upcoming ? upcoming.label + ' с ' + new Intl.DateTimeFormat('ru-RU', {
       timeZone: shift.timeZone, hour: '2-digit', minute: '2-digit',
@@ -641,6 +692,10 @@ async function syncPilot(refresh = false) {
 }
 
 configureGate();
+slotPicker.addEventListener('change', () => {
+  manualSlot = slotPicker.value ? { eventId: state.pilotShift.eventId, gateId: gate.value, id: slotPicker.value } : null;
+  refreshControls();
+});
 for (const button of document.querySelectorAll('#launch .primary')) {
   button.addEventListener('click', () => start(button.dataset.track));
 }
