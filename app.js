@@ -271,7 +271,7 @@ function confirmFinish(id) {
   finishDraft = { id, ended };
   find('#finish-context').textContent = [
     lineLabel(record), `гейт ${record.gate}`, record.slot ? `слот ${record.slot}` : 'до открытия',
-    `старт ${record.title}`,
+    `замер №${attemptNumber(record)}`, `старт ${record.title}`,
   ].join(' · ');
   const preview = find('#finish-duration');
   preview.hidden = record.countOnly;
@@ -317,6 +317,7 @@ function renderRow(record) {
   const duplicate = state.records.filter((item) => item.title === record.title).length > 1;
   row.querySelector('strong').textContent = record.title + (duplicate ? ` №${record.sequence}` : '');
   row.querySelector('small').textContent = record.slot ? `Слот ${record.slot}` : 'До открытия';
+  row.querySelector('.attempt').textContent = `Замер №${attemptNumber(record)}`;
   const gateMeta = row.querySelector('.gate-meta');
   if (!finished && !record.pilot) gateMeta.dataset.gate = record.gate;
   gateMeta.textContent = finished || record.pilot ? `${lineLabel(record)} · гейт ${record.gate}` : `Гейт ${record.gate}`;
@@ -360,6 +361,25 @@ function renderRow(record) {
   }
 
   return row;
+}
+
+function attemptNumber(record) {
+  const slotKey = record.slotAt ?? (record.slot ? slotTimestamp(record.slot, record.started) : currentSlot(record.started));
+  const line = record.pilot?.lineId ?? record.track;
+  const event = record.pilot?.eventId;
+  let number = 1;
+  for (const previous of state.records) {
+    if (previous.id === record.id) break;
+    if (previous.status === 'cancelled' || previous.countOnly !== record.countOnly ||
+        previous.gate.toLowerCase() !== record.gate.toLowerCase() ||
+        previous.pilot?.eventId !== event || (previous.pilot?.lineId ?? previous.track) !== line) continue;
+    if (record.countOnly) {
+      if (event || new Date(previous.started).toDateString() === new Date(record.started).toDateString()) number++;
+    } else if ((previous.slotAt ?? slotTimestamp(previous.slot, previous.started)) === slotKey) {
+      number++;
+    }
+  }
+  return number;
 }
 
 function start(track) {

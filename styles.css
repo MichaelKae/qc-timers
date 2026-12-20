@@ -97,6 +97,7 @@ button:disabled { cursor: default; color: #475773; background: #e9edf4; border-c
 .identity { min-width: 0; overflow-wrap: anywhere; }
 .identity strong { font-size: .825rem; }
 .identity small { display: block; font-size: .65rem; }
+.identity .attempt { font-weight: 700; }
 .identity, output, input { font-variant-numeric: tabular-nums; }
 output { font-size: clamp(1.05rem, 5vw, 1.35rem); font-weight: 750; letter-spacing: -.035em; }
 .people { position: relative; font-size: .65rem; color: #475773; padding: 3px 4px 0; border: 1px solid #aebbd0; border-radius: 8px; height: 44px; }
